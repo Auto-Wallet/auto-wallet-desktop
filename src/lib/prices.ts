@@ -1,5 +1,5 @@
-// USD price oracle for the Wallet portfolio. Every consumer maps an asset symbol
-// to one canonical CoinGecko id, then reads through this module's persisted cache.
+// USD price oracle for native assets and built-in ERC-20s. These assets map by
+// symbol to one canonical CoinGecko id and share this module's persisted cache.
 // We price by TOKEN SYMBOL, not by per-chain contract address: the same asset on
 // different chains is the same price (USDT on Arbitrum == USDT on OP), and
 // Wanchain wanXXX assets price off their underlying token (wanUSDT -> USDT).
@@ -15,7 +15,7 @@ import { useCallback, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { isTauri } from "./platform";
 
-export type Price = { usd: number; change24h: number; synthetic?: boolean };
+export type Price = { usd: number; change24h: number | null; synthetic?: boolean };
 
 export type PriceState =
   | { status: "loading" }

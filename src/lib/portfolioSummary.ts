@@ -16,8 +16,8 @@ export type PortfolioAsset = {
 export type PortfolioSummary =
   | { status: "loading"; total: null; change: null }
   | { status: "incomplete"; total: null; change: null }
-  | { status: "partial"; total: number; change: number }
-  | { status: "ready"; total: number; change: number };
+  | { status: "partial"; total: number; change: number | null }
+  | { status: "ready"; total: number; change: number | null };
 
 export type PortfolioSummaryInput = {
   accountCurrent: boolean;
@@ -54,7 +54,7 @@ export function summarizePortfolio(input: PortfolioSummaryInput): PortfolioSumma
 
   let total =
     input.defi.enabled && input.defi.status === "ok" ? input.defi.totalUsd : 0;
-  let delta = 0;
+  let delta: number | null = 0;
   for (const asset of input.assets) {
     if (asset.balance?.status === "error") continue;
     if (asset.balance?.status !== "ok")
@@ -73,11 +73,12 @@ export function summarizePortfolio(input: PortfolioSummaryInput): PortfolioSumma
     }
     const value = weiToUsd(asset.balance.wei, asset.decimals, asset.price.usd);
     total += value;
-    delta += value * (asset.price.change24h / 100);
+    delta = delta === null || asset.price.change24h === null
+      ? null
+      : delta + value * (asset.price.change24h / 100);
   }
 
-  const previous = total - delta;
-  const change = previous > 0 ? (delta / previous) * 100 : 0;
+  const change = delta === null ? null : total > delta ? (delta / (total - delta)) * 100 : 0;
   if (incomplete) {
     return total > 0
       ? { status: "partial", total, change }

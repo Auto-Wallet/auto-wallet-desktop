@@ -147,3 +147,53 @@ describe("HoldingRow load error", () => {
     expect(html).not.toContain("wallet.send");
   });
 });
+
+test("a custom token with a USD quote shows its price and value even without 24h change", () => {
+  const html = renderToStaticMarkup(
+    <HoldingRow
+      row={{
+        ...failedGlmr,
+        key: "erc20:0x504:0x1111111111111111111111111111111111111111",
+        address: "0x1111111111111111111111111111111111111111",
+        kind: "erc20",
+        isCustom: true,
+        decimals: 6,
+        state: { status: "ok", wei: "2500000" },
+        price: { usd: 1.25, change24h: null },
+      }}
+      t={t}
+      canSign
+      onOpen={() => undefined}
+      onSend={() => undefined}
+      onSwap={() => undefined}
+      onRetry={() => undefined}
+    />,
+  );
+  expect(html).toContain('class="token-price tnum">@ $1.25<');
+  expect(html).toContain('class="token-value tnum">$3.13<');
+  expect(html).not.toContain("token-chg");
+});
+
+test("a custom token can show its unit price while the balance is loading", () => {
+  const html = renderToStaticMarkup(
+    <HoldingRow
+      row={{
+        ...failedGlmr,
+        key: "erc20:0x504:0x1111111111111111111111111111111111111111",
+        address: "0x1111111111111111111111111111111111111111",
+        kind: "erc20",
+        isCustom: true,
+        state: { status: "loading" },
+        price: { usd: 1.25, change24h: null },
+      }}
+      t={t}
+      canSign
+      onOpen={() => undefined}
+      onSend={() => undefined}
+      onSwap={() => undefined}
+      onRetry={() => undefined}
+    />,
+  );
+  expect(html).toContain('class="token-price tnum">@ $1.25<');
+  expect(html).not.toContain("token-value");
+});

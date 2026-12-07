@@ -71,6 +71,7 @@ import {
   type PriceState,
   type PricedToken,
 } from "../lib/prices";
+import { useContractTokenPrices } from "../lib/contractPrices";
 import {
   usePortfolioHistory,
   type PortfolioTrend,
@@ -203,11 +204,12 @@ export default function WalletPage() {
   );
   const activity = useActivity();
 
-  // Price only the ERC-20s actually held (>0); unmapped/unknown ones get no USD.
+  // Built-in tokens only need quotes when held. Custom tokens quote as soon as added.
   const pricedTokens = useMemo<PricedToken[]>(() => {
     const out: PricedToken[] = [];
     for (const c of chains) {
       for (const tk of tokensForChain(custom, c.id)) {
+        if (isCustomToken(custom, c.id, tk.address)) continue;
         const st = tokenBalances[tokenKey(c.id, tk.address)];
         if (st?.status === "ok" && BigInt(st.wei) > 0n)
           out.push({ chainId: c.id, address: tk.address, symbol: tk.symbol });
@@ -215,9 +217,23 @@ export default function WalletPage() {
     }
     return out;
   }, [chains, custom, tokenBalances]);
+  const customPriceKeys = useMemo(
+    () => holdings
+      .filter((token) => isCustomToken(custom, token.chainId, token.address))
+      .map((token) => tkPriceKey(token.chainId, token.address)),
+    [holdings, custom],
+  );
   const { state: tokenPriceState, refresh: refreshTokenPrices } =
     useTokenPrices(pricedTokens);
-  const tokenPrices = tokenPriceState.prices;
+  const { state: contractPriceState, refresh: refreshContractPrices } =
+    useContractTokenPrices(customPriceKeys);
+  const tokenPrices = useMemo(
+    () => ({ ...tokenPriceState.prices, ...contractPriceState.prices }),
+    [tokenPriceState.prices, contractPriceState.prices],
+  );
+  const tokenPriceStatus = tokenPriceState.status === "loading" || contractPriceState.status === "loading"
+    ? "loading"
+    : tokenPriceState.status === "error" || contractPriceState.status === "error" ? "error" : "ok";
 
   const [tab, setTab] = useState<"tokens" | "activity">("tokens");
   const holdingsSegRef = useSegPill<HTMLDivElement>(tab);
@@ -403,7 +419,7 @@ export default function WalletPage() {
           (holding) => tokenBalances[tokenKey(holding.chainId, holding.address)],
         ),
         nativePriceStatus: prices.status,
-        tokenPriceStatus: tokenPriceState.status,
+        tokenPriceStatus,
         defi: {
           enabled: defiEnabled,
           status: defi.status,
@@ -424,7 +440,7 @@ export default function WalletPage() {
       prices.status,
       tokenBalances,
       tokenBalancesAddress,
-      tokenPriceState.status,
+      tokenPriceStatus,
     ],
   );
   // Every snapshot has to be comparable to every other one, or the chart draws
@@ -440,6 +456,7 @@ export default function WalletPage() {
     refreshTokens();
     refreshPrices();
     refreshTokenPrices();
+    refreshContractPrices();
     if (defiEnabled) void defi.refresh(true);
     toast(t("common.refreshed"));
   }
@@ -483,6 +500,7 @@ export default function WalletPage() {
     refreshTokens,
     refreshPrices,
     refreshTokenPrices,
+    refreshContractPrices,
     defi.refresh,
     defiEnabled,
     trend.recordNow,
@@ -1318,6 +1336,7 @@ function buildRows(
       const st = tokenBalances[tokenKey(c.id, tk.address)];
       const cust = isCustomToken(custom, c.id, tk.address);
       if (!options.includeZeroDefaultTokens && !cust && !isHeld(st)) continue;
+      const price = tokenPrices[tkPriceKey(c.id, tk.address)];
       rows.push({
         key: `erc20:${c.id}:${tk.address}`,
         chainId: c.id,
@@ -1332,7 +1351,7 @@ function buildRows(
         color: seedColor(tk.address),
         logo: tk.logo || undefined,
         state: st,
-        price: priceForChainAsset(c.name, tokenPrices[tkPriceKey(c.id, tk.address)]),
+        price: cust ? price : priceForChainAsset(c.name, price),
         isCustom: cust,
       });
     }
@@ -1622,8 +1641,8 @@ export function HoldingRow({
     row.state?.status === "ok" && row.price
       ? weiToUsd(row.state.wei, row.decimals, row.price.usd)
       : null;
-  const showPriceChange = !!row.price && !row.price.synthetic;
-  const up = (row.price?.change24h ?? 0) >= 0;
+  const price = row.isCustom || row.state?.status === "ok" ? row.price : undefined;
+  const change24h = price && !price.synthetic ? price.change24h : null;
   const sendAssetKey =
     row.kind === "native"
       ? `n:${row.chainId}`
@@ -1677,30 +1696,30 @@ export function HoldingRow({
           aligns right). Hierarchy inside the number zone: balance is the
           headline, then one quiet line — value · @price · 24h (the change
           belongs to the price, so it lives there, not in a lonely corner). */}
-      {!row.state || row.state.status === "loading" ? (
-        <div className="token-nums">
-          <span className="skeleton" style={{ width: 96, height: 15 }} />
-          <span className="skeleton" style={{ width: 64, height: 11 }} />
-        </div>
-      ) : row.state.status === "error" ? (
-        <div className="token-nums">
-          <span className="token-err">{t("wallet.balanceFailed")}</span>
-          <span className="token-err-reason" title={row.state.message}>
-            {row.state.message}
-          </span>
-          <button
-            type="button"
-            className="token-err-retry"
-            onClick={(event) => {
-              event.stopPropagation();
-              onRetry();
-            }}
-          >
-            {t("wallet.retry")}
-          </button>
-        </div>
-      ) : (
-        <div className="token-nums">
+      <div className="token-nums">
+        {!row.state || row.state.status === "loading" ? (
+          <>
+            <span className="skeleton" style={{ width: 96, height: 15 }} />
+            {!price && <span className="skeleton" style={{ width: 64, height: 11 }} />}
+          </>
+        ) : row.state.status === "error" ? (
+          <>
+            <span className="token-err">{t("wallet.balanceFailed")}</span>
+            <span className="token-err-reason" title={row.state.message}>
+              {row.state.message}
+            </span>
+            <button
+              type="button"
+              className="token-err-retry"
+              onClick={(event) => {
+                event.stopPropagation();
+                onRetry();
+              }}
+            >
+              {t("wallet.retry")}
+            </button>
+          </>
+        ) : (
           <div
             className="token-balance disp tnum"
             title={`${formatUnits(row.state.wei, row.decimals, row.decimals)} ${row.symbol}`}
@@ -1708,23 +1727,25 @@ export function HoldingRow({
             {fmtUnitsDisplay(row.state.wei, row.decimals)}
             <span className="token-balance-sym">{row.symbol}</span>
           </div>
+        )}
+        {(price || row.state?.status === "ok") && (
           <div className="token-card-foot">
             {usd != null && (
               <span className="token-value tnum">{fmtUsd(usd)}</span>
             )}
-            {row.price && (
+            {price && (
               <span className="token-price tnum">
-                @ {fmtUsd(row.price.usd, { dp: row.price.usd < 1 ? 4 : 2 })}
+                @ {fmtUsd(price.usd, { dp: price.usd < 1 ? 4 : 2 })}
               </span>
             )}
-            {row.price && showPriceChange && (
-              <span className={`token-chg ${up ? "up" : "down"}`}>
-                {fmtPct(row.price.change24h)}
+            {change24h !== null && (
+              <span className={`token-chg ${change24h >= 0 ? "up" : "down"}`}>
+                {fmtPct(change24h)}
               </span>
             )}
           </div>
-        </div>
-      )}
+        )}
+      </div>
       {/* A failed row has nothing to send, and the hover actions would sit on
           top of its Retry button. */}
       {row.state?.status !== "error" && (
@@ -1782,6 +1803,7 @@ function TokenDetailModal({
     row.state?.status === "ok" && row.price
       ? weiToUsd(row.state.wei, row.decimals, row.price.usd)
       : null;
+  const change24h = row.price && !row.price.synthetic ? row.price.change24h : null;
   const explorerUrl =
     row.kind === "erc20"
       ? explorerTokenUrl(chain, row.chainId, row.chainName, row.address)
@@ -1870,16 +1892,8 @@ function TokenDetailModal({
             />
             <TokenDetailStat
               label={t("wallet.change24h")}
-              value={
-                row.price && !row.price.synthetic ? fmtPct(row.price.change24h) : "—"
-              }
-              tone={
-                row.price && !row.price.synthetic
-                  ? row.price.change24h >= 0
-                    ? "up"
-                    : "down"
-                  : undefined
-              }
+              value={change24h === null ? "—" : fmtPct(change24h)}
+              tone={change24h === null ? undefined : change24h >= 0 ? "up" : "down"}
             />
             <TokenDetailStat label={t("wallet.decimals")} value={String(row.decimals)} />
           </div>

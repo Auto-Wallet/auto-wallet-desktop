@@ -188,6 +188,24 @@ describe("wallet total display", () => {
     expect(summary).toEqual({ status: "partial", total: 3_000, change: 0 });
   });
 
+  test("includes a quoted token in the total when its 24h change is unavailable", () => {
+    const summary = summarizePortfolio({
+      accountCurrent: true,
+      assets: [{
+        balance: { status: "ok", wei: "2500000" },
+        decimals: 6,
+        price: { usd: 1.25, change24h: null },
+        priceSource: "token",
+      }],
+      tokenBalanceStates: [],
+      nativePriceStatus: "ok",
+      tokenPriceStatus: "ok",
+      defi: { enabled: false, status: "idle", totalUsd: 0 },
+    });
+
+    expect(summary).toEqual({ status: "ready", total: 3.125, change: null });
+  });
+
   test("shows the known subtotal when another chain RPC fails", () => {
     const summary = summarizePortfolio({
       accountCurrent: true,
