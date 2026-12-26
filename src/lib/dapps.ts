@@ -25,6 +25,7 @@ const SEED: Dapp[] = [
   { id: "relay", url: "https://relay.link", name: "Relay", pinned: false },
   { id: "pendle", url: "https://app.pendle.finance", name: "Pendle", pinned: false },
   { id: "benqi", url: "https://app.benqi.fi", name: "Benqi", pinned: false },
+  { id: "bitpont", url: "https://www.bitpont.com/", name: "Bitpont", pinned: false },
 ];
 
 const ADDED_BUILTIN_HOSTS = new Set([
