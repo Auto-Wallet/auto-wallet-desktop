@@ -37,11 +37,19 @@ function browserClipboard(writeText: (value: string) => Promise<void>) {
   });
 }
 
-function buttonClick(onCopied: () => void, onCopyFailed?: () => void) {
+const lowercase = "0x5aaeb6053f3e94c9b9a09f33669435e7ef1beaed";
+const checksummed = "0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed";
+
+function buttonClick(
+  onCopied: () => void,
+  onCopyFailed?: () => void,
+  kind: "address" | "text" = "address",
+) {
   let click!: (event: MouseEvent<HTMLButtonElement>) => void | Promise<void>;
   function Probe() {
     const button = CopyButton({
-      value: "0x7521ed00000000000000000000000000000d5188",
+      kind,
+      value: lowercase,
       onCopied,
       onCopyFailed,
     });
@@ -52,7 +60,7 @@ function buttonClick(onCopied: () => void, onCopyFailed?: () => void) {
   return () => click({ stopPropagation() {} } as MouseEvent<HTMLButtonElement>);
 }
 
-test("copy confirms only after the clipboard replaces the previous text", async () => {
+test("copy confirms only after the browser writes the EIP-55 address", async () => {
   let clipboard = "old clipboard text";
   let complete!: () => void;
   browserClipboard((value) => new Promise<void>((resolve) => {
@@ -69,8 +77,15 @@ test("copy confirms only after the clipboard replaces the previous text", async 
   await pending;
 
   expect(beforeWrite).toEqual({ clipboard: "old clipboard text", copied: 0 });
-  expect(clipboard).toBe("0x7521ed00000000000000000000000000000d5188");
+  expect(clipboard).toBe(checksummed);
   expect(copied).toBe(1);
+});
+
+test("plain text is copied verbatim even when it looks like an address", async () => {
+  const writes: string[] = [];
+  browserClipboard(async (value) => { writes.push(value); });
+  await buttonClick(() => {}, undefined, "text")();
+  expect(writes).toEqual([lowercase]);
 });
 
 test("a native clipboard error sends failure to the menu instead of success", async () => {
@@ -101,7 +116,7 @@ test("a denied write reports failure without confirming success", async () => {
   }
 });
 
-test("native copy uses the OS bridge even without a browser click permission", async () => {
+test("native copy sends the EIP-55 address directly to the OS bridge", async () => {
   let browserWrites = 0;
   browserClipboard(async () => { browserWrites++; });
   const calls: Array<{ command: string; args: unknown }> = [];
@@ -124,10 +139,10 @@ test("native copy uses the OS bridge even without a browser click permission", a
 
   expect(calls).toEqual([{
     command: "plugin:clipboard-manager|write_text",
-    args: { text: "0x7521ed00000000000000000000000000000d5188" },
+    args: { text: checksummed },
   }]);
   expect(browserWrites).toBe(0);
   expect(beforeWrite).toEqual({ clipboard: "old native text", copied: 0 });
-  expect(clipboard).toBe("0x7521ed00000000000000000000000000000d5188");
+  expect(clipboard).toBe(checksummed);
   expect(copied).toBe(1);
 });

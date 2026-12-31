@@ -36,6 +36,7 @@ import { openExternalUrl } from "../lib/platform";
 import { useModalExit, useSegPill, useToggleInit } from "../lib/transitions";
 import { Icon, type IconName } from "../lib/icons";
 import { CopyButton } from "../lib/ui";
+import { toChecksumAddress } from "../lib/keccak";
 import { askConfirm } from "../lib/confirm";
 import { toast } from "../lib/toast";
 import { ChainIcon } from "../lib/ChainIcon";
@@ -801,7 +802,8 @@ function ExportSecretModal({
             <span>{t("settings.exportSecretWarning")}</span>
           </div>
           <div className="export-wallet-name">
-            {wallet.label} · {wallet.accounts[0] ?? ""}
+            {wallet.label}
+            {wallet.accounts.length > 0 && ` · ${toChecksumAddress(wallet.accounts[0])}`}
           </div>
 
           {!secret ? (
@@ -856,6 +858,7 @@ function ExportSecretModal({
                   {t("wallet.cancel")}
                 </button>
                 <CopyButton
+                  kind="text"
                   className="btn btn-primary"
                   size={15}
                   value={secret.secret}

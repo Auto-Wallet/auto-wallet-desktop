@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Chain } from "../lib/chains";
 import type { TFn } from "../lib/i18n";
+import { QrCode } from "../lib/qr";
 
 // Another test file may already have installed a read-only stub; reuse it.
 if (!("localStorage" in globalThis)) {
@@ -19,7 +20,20 @@ if (!("localStorage" in globalThis)) {
   });
 }
 
-const { ChainFilterOptions, DefiSection, HoldingRow } = await import("./WalletPage");
+const { ChainFilterOptions, DefiSection, HoldingRow, ReceiveModal } = await import("./WalletPage");
+
+test("Receive shows and encodes the same EIP-55 address as the copy button", () => {
+  const address = "0xfB6916095ca1df60bB79Ce92cE3Ea74c37c5d359";
+  const html = renderToStaticMarkup(
+    <ReceiveModal
+      account={{ address: address.toLowerCase(), label: "Test", signer: true, kind: "ledger", walletId: "test", index: 0 }}
+      onClose={() => {}}
+    />,
+  );
+  expect(html.match(/class="a">([^<]+)</)?.[1]).toBe(address);
+  const expectedQr = renderToStaticMarkup(<QrCode value={address} size={208} />);
+  expect(html.includes(expectedQr)).toBe(true);
+});
 
 const t = ((key: string) => key) as TFn;
 

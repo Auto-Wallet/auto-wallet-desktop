@@ -7,6 +7,7 @@ import { dappIconSources, markDappIconFailed } from "./dapps";
 import { Icon } from "./icons";
 import { copyText } from "./clipboard";
 import { useT } from "./i18n";
+import { toChecksumAddress } from "./keccak";
 import { toast, useToasts, type Toast } from "./toast";
 import { motionMs, useEnterExit, useIconSwap, useModalExit } from "./transitions";
 
@@ -143,6 +144,7 @@ export function DappIcon({
  * — that is where the toast goes.
  */
 export function CopyButton({
+  kind,
   value,
   title,
   className = "icon-btn",
@@ -151,6 +153,7 @@ export function CopyButton({
   onCopyFailed,
   children,
 }: {
+  kind: "address" | "text";
   value: string;
   title?: string;
   className?: string;
@@ -170,7 +173,7 @@ export function CopyButton({
       onClick={async (e) => {
         e.stopPropagation();
         try {
-          await copyText(value);
+          await copyText(kind === "address" ? toChecksumAddress(value) : value);
         } catch (error) {
           console.error("[AutoDesktop] Clipboard write failed", error);
           if (onCopyFailed) onCopyFailed();

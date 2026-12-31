@@ -12,6 +12,7 @@ import {
 import { isTauri, openExternalUrl } from "../lib/platform";
 import { explorerTokenUrl, explorerTxUrl, txExplorerUrl } from "../lib/explorer";
 import { ChainIcon } from "../lib/ChainIcon";
+import { toChecksumAddress } from "../lib/keccak";
 import {
   useDefiPositions,
   type DefiState,
@@ -514,6 +515,7 @@ export default function WalletPage() {
         <div className="wallet-head">
           <AccountSwitcher />
           <CopyButton
+            kind="address"
             className="icon-btn"
             title={t("wallet.copy")}
             size={17}
@@ -1922,8 +1924,9 @@ function TokenDetailModal({
               <span>{t("wallet.tokenAddress")}</span>
               {row.address ? (
                 <div className="token-detail-address-box">
-                  <code>{row.address}</code>
+                  <code>{toChecksumAddress(row.address)}</code>
                   <CopyButton
+                    kind="address"
                     className="icon-btn"
                     title={t("wallet.copy")}
                     size={15}
@@ -2728,6 +2731,7 @@ function WatchAccountRow({
         <Icon name="star" size={15} />
       </button>
       <CopyButton
+        kind="address"
         className="icon-btn bare acct-copy"
         title={t("wallet.copy")}
         size={15}
@@ -2830,6 +2834,7 @@ function SafeAccountRow({
         <Icon name="star" size={15} />
       </button>
       <CopyButton
+        kind="address"
         className="icon-btn bare acct-copy"
         title={t("wallet.copy")}
         size={15}
@@ -2974,6 +2979,7 @@ function WalletGroup({
               <Icon name="star" size={15} />
             </button>
             <CopyButton
+              kind="address"
               className="icon-btn bare acct-copy"
               title={t("wallet.copy")}
               size={15}
@@ -3603,7 +3609,7 @@ function SafeForm({
             >
               {localOwners.map((owner) => (
                 <option key={owner} value={owner}>
-                  {owner}
+                  {toChecksumAddress(owner)}
                 </option>
               ))}
             </select>
@@ -3750,7 +3756,7 @@ function BackupBox({
   );
 }
 
-function ReceiveModal({
+export function ReceiveModal({
   account,
   onClose,
 }: {
@@ -3759,6 +3765,7 @@ function ReceiveModal({
 }) {
   const { t } = useT();
   const { cls, close } = useModalExit(onClose);
+  const address = toChecksumAddress(account.address);
   return (
     <div className={`scrim t-scrim ${cls}`} onClick={close}>
       <div className={`modal t-modal ${cls}`} onClick={(e) => e.stopPropagation()}>
@@ -3774,11 +3781,12 @@ function ReceiveModal({
             <span className="nm">{account.label}</span>
           </div>
           <div className="receive-qr">
-            <QrCode value={account.address} size={208} />
+            <QrCode value={address} size={208} />
           </div>
           <div className="addr-box">
-            <span className="a">{account.address}</span>
+            <span className="a">{address}</span>
             <CopyButton
+              kind="address"
               className="icon-btn"
               title={t("wallet.copy")}
               value={account.address}
@@ -5217,7 +5225,7 @@ function SendModal({
                         key={a.address}
                         className="recipient-option"
                         onClick={() => {
-                          setRecipient(a.address);
+                          setRecipient(toChecksumAddress(a.address));
                           setError(null);
                         }}
                       >

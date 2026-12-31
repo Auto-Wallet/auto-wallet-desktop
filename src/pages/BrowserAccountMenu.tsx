@@ -70,6 +70,7 @@ export function BrowserAccountMenu({
                 <span className="a">{shortAddress(account.address, 8, 6)}</span>
               </span>
               <CopyButton
+                kind="address"
                 className="acct-copy"
                 title={copyTitle}
                 size={14}

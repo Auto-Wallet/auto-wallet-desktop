@@ -1,5 +1,18 @@
 import { describe, expect, test } from "bun:test";
-import { fmtAmount, fmtTiny, fmtUnitsDisplay, fmtUsd, formatUnits, isAddress } from "./format";
+import { fmtAmount, fmtTiny, fmtUnitsDisplay, fmtUsd, formatUnits, isAddress, shortAddress } from "./format";
+
+describe("shortAddress", () => {
+  test("applies EIP-55 before shortening the wallet header or displaying the full address", () => {
+    const address = "0x5aaeb6053f3e94c9b9a09f33669435e7ef1beaed";
+    expect(shortAddress(address, 8, 6)).toBe("0x5aAeb6…1BeAed");
+    expect(shortAddress(address, 30, 12)).toBe("0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed");
+  });
+
+  test("keeps transaction hash casing and the empty account placeholder", () => {
+    expect(shortAddress("0x" + "abCd".repeat(16))).toBe("0xabCd…abCd");
+    expect(shortAddress("0x")).toBe("0x");
+  });
+});
 
 describe("isAddress (EIP-55)", () => {
   test("accepts correctly checksummed mixed-case addresses (EIP-55 spec vectors)", () => {

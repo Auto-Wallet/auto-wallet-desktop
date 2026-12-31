@@ -3,10 +3,25 @@
 
 import { toChecksumAddress } from "./keccak";
 
-/** "0x1a2b...c3d4" from a full address. */
+// Token lists can render 180 rows on each keystroke. Reuse their checksums
+// without retaining every address ever displayed in this session.
+const checksums = new Map<string, string>();
+
+/** Checksum before truncating. Transaction hashes and placeholders keep their casing. */
 export function shortAddress(addr: string, lead = 6, tail = 4): string {
-  if (addr.length <= lead + tail) return addr;
-  return `${addr.slice(0, lead)}…${addr.slice(-tail)}`;
+  let display = addr;
+  if (/^0x[0-9a-f]{40}$/i.test(addr)) {
+    const cached = checksums.get(addr);
+    if (cached === undefined) {
+      display = toChecksumAddress(addr);
+      if (checksums.size >= 512) checksums.clear();
+      checksums.set(addr, display);
+    } else {
+      display = cached;
+    }
+  }
+  if (display.length <= lead + tail) return display;
+  return `${display.slice(0, lead)}…${display.slice(-tail)}`;
 }
 
 /** Wei (hex or decimal string) -> human token amount, trimmed. */
