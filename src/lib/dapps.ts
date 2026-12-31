@@ -25,6 +25,7 @@ const SEED: Dapp[] = [
   { id: "relay", url: "https://relay.link", name: "Relay", pinned: false },
   { id: "pendle", url: "https://app.pendle.finance", name: "Pendle", pinned: false },
   { id: "benqi", url: "https://app.benqi.fi", name: "Benqi", pinned: false },
+  { id: "bitpont", url: "https://www.bitpont.com/", name: "Bitpont", pinned: false },
 ];
 
 const ADDED_BUILTIN_HOSTS = new Set([
@@ -105,6 +106,7 @@ const LOCAL_ICONS: Record<string, string> = {
   "relay.link": "/logos/dapps/relay.png",
   "app.pendle.finance": "/logos/dapps/pendle.png",
   "app.benqi.fi": "/logos/dapps/benqi.png",
+  "www.bitpont.com": "/logos/dapps/bitpont.png",
 };
 
 /** Bundled icon path for a known dApp URL, or undefined (use a letter avatar). */
