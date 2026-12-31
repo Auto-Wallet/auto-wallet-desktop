@@ -407,13 +407,21 @@ describe("OKX Dual Investment table", () => {
     expect(html).not.toContain("($-641.21)");
   });
 
-  test("reserves more table width for yield, settlement, and status details", () => {
+  test("gives product details the widest column and splits the rest across six order fields", () => {
     const css = readFileSync(new URL("./OkxPage.css", import.meta.url), "utf8");
+    const columns = css.matchAll(/\.okx-order-table\s+th:([\w()-]+)\s*\{[^}]*?\bwidth\s*:\s*(\d+)%/g);
+    const widths = Object.fromEntries(Array.from(columns, ([, selector, width]) => [selector, Number(width)]));
 
-    expect(css).toContain("min-width: 960px");
-    expect(css).toContain(".okx-order-table th:first-child {\n  width: 18%");
-    expect(css).toContain(".okx-order-table th:nth-child(2) { width: 7%; }");
-    expect(css).toContain(".okx-order-table th:nth-child(6) { width: 17%; }");
+    expect(css).toMatch(/\.okx-order-table\s*\{[^}]*min-width\s*:\s*960px\b/);
+    expect(widths).toEqual({
+      "first-child": 25,
+      "nth-child(2)": 7,
+      "nth-child(3)": 11,
+      "nth-child(4)": 11,
+      "nth-child(5)": 14,
+      "nth-child(6)": 14,
+      "last-child": 18,
+    });
   });
 
   test("uses a warm warning tint for redeemed orders", () => {
